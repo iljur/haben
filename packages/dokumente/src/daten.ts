@@ -30,6 +30,7 @@ function invoiceLine(line: EInvoiceLine, sign: number, grossPrices: boolean, cur
     "cbc:InvoicedQuantity@unitCode": unitCodeOf(line)!,
     "cbc:LineExtensionAmount": amount(net),
     "cbc:LineExtensionAmount@currencyID": currency,
+    ...(line.buyerOrderLine?.trim() ? { "cac:OrderLineReference": { "cbc:LineID": line.buyerOrderLine.trim() } } : {}),
     ...(allowance ? { "cac:AllowanceCharge": [allowance] } : {}),
     "cac:Item": {
       // Beschreibung (BT-154) steht im UBL-Schema vor dem Namen (BT-153)

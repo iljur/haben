@@ -3,6 +3,12 @@ import { UNTERLAGEN_ZWEI } from "./beispielrechnungen-unterlagen.ts";
 import { ALLE_REFERENZEN, orderReferences, sampleDocument } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
 
+const mitBestellposition = (doc: InvoiceDocument): InvoiceDocument => ({
+  ...doc,
+  references: { buyerOrder: "4500012345" },
+  lines: doc.lines.map((line, i) => ({ ...line, buyerOrderLine: String((i + 1) * 10) })),
+});
+
 export const REFERENZEN: Record<string, InvoiceDocument> = Object.fromEntries(
   (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).flatMap((format) => [
     // BT-16 mit Lieferdatum und ohne
@@ -15,6 +21,9 @@ export const REFERENZEN: Record<string, InvoiceDocument> = Object.fromEntries(
     [`referenzen-alle-storno-${format}`, { ...sampleDocument({ kind: "storno", format }), references: ALLE_REFERENZEN }],
     // Unterlagen (BG-24) teilen sich das Element mit Ausschreibung und Abrechnungsobjekt
     [`referenzen-alle-unterlagen-${format}`, { ...sampleDocument({ format }), references: ALLE_REFERENZEN, supportingDocuments: UNTERLAGEN_ZWEI }],
+    // Bestellposition (BT-132) je Position, zur Bestellnummer (BT-13)
+    [`referenzen-bestellposition-${format}`, mitBestellposition(sampleDocument({ format }))],
+    [`referenzen-bestellposition-storno-${format}`, mitBestellposition(sampleDocument({ kind: "storno", format }))],
     [`referenzen-objekt-ohne-schema-${format}`, { ...sampleDocument({ format }), references: { invoicedObject: "MIETE-7" } }],
   ]),
 );

@@ -230,6 +230,7 @@ export function documentFor(
       description: line.description,
       ...(line.detail ? { detail: line.detail } : {}),
       ...(line.itemNumber ? { itemNumber: line.itemNumber } : {}),
+      ...(line.buyerOrderLine ? { buyerOrderLine: line.buyerOrderLine } : {}),
       quantity: line.quantity,
       unit: line.unit,
       ...(!Object.hasOwn(UNITS, line.unit) && unitCodes[line.unit] ? { unitCode: unitCodes[line.unit] } : {}),

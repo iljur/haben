@@ -2633,6 +2633,8 @@ export const invoiceLines = pgTable(
     confirmationPosition: smallint("confirmation_position"),
     /** Lieferschein, den die Position abrechnet (#3546); seine Nummer steht an ihr auf Blatt und E-Rechnung. Leer = keiner */
     deliveryNoteId: uuid("delivery_note_id").references((): AnyPgColumn => deliveryNotes.id),
+    /** Position in der Bestellung des Kunden (BT-132, #4440); steht nur in der E-Rechnung. Leer = keine */
+    buyerOrderLine: text("buyer_order_line"),
     /** Kaution (#1664): Verbindlichkeit statt Erlös, zählt nur zum Gesamtbetrag. true oder null, nie false: Siegel alter Zeilen bleiben gleich */
     kaution: boolean("kaution"),
   },

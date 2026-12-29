@@ -611,6 +611,20 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(plain.lines).toEqual([expect.objectContaining({ itemNumber: "" })]);
     });
 
+    it("liest und schreibt die Bestellposition nur an der Rechnung; PATCH ohne lines behält sie (#4440)", async () => {
+      const t = await token(["rechnungen:entwuerfe", "angebote:entwuerfe"]);
+      const line = { description: "Tragwerksplanung", buyerOrderLine: "20", quantity: 1000, unit: "Psch.", unitPrice: 120_000, taxRate: 1900 };
+      const created = await call(t, "POST", "/rechnungen", draft({ lines: [line] }));
+      expect(created.status).toBe(201);
+      expect(created.json!.lines).toEqual([expect.objectContaining({ buyerOrderLine: "20" })]);
+      const patched = await call(t, "PATCH", `/rechnungen/${created.json!.id}`, { note: "Danke" });
+      expect(patched.json!.lines).toEqual([expect.objectContaining({ buyerOrderLine: "20" })]);
+      expect((await call(t, "POST", "/rechnungen", draft())).json!.lines).toEqual([expect.objectContaining({ buyerOrderLine: "" })]);
+      const { buyerOrderLine: _, ...ohne } = line;
+      expect((await call(t, "POST", "/angebote", { contactId: created.json!.contactId, lines: [ohne] })).status).toBe(201);
+      expect((await call(t, "POST", "/angebote", { contactId: created.json!.contactId, lines: [line] })).status).toBe(400);
+    });
+
     it("liest und schreibt das Kennzeichen Arbeits-, Maschinen- und Fahrtkosten je Position und am Artikel (#712)", async () => {
       const t = await token(["rechnungen:entwuerfe", "artikel:schreiben"]);
       const material = { description: "Rauchwarnmelder", quantity: 1000, unit: "Stk.", unitPrice: 3_100, taxRate: 1900 };

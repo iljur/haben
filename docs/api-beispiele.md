@@ -52,6 +52,7 @@ curl -s -X POST "$HABEN/rechnungen" -H "Authorization: Bearer $TOKEN" -H "Conten
 Felder je Position, alle optional:
 
 - `detail`: Text unter der Bezeichnung (BT-154); `itemNumber`: Artikelnummer (BT-155, bis 50 Zeichen).
+- `buyerOrderLine` (nur Rechnungsentwürfe): [Bestellposition](rechnungen-positionen.md#bestellposition) des Kunden (BT-132, bis 100 Zeichen); die Bestellnummer dazu ist `buyerOrderReference`.
 - `customFields`: Angaben zu den [Pflichtfeldern](rechnungen-artikel.md#pflichtfelder) des Artikels mit genau dieser `itemNumber`, auch in Groß- und Kleinschreibung, etwa `{"Seriennummer": "ABC123"}`, je Wert eine Zeile bis 500 Zeichen. Haben schreibt sie als Zeile „Seriennummer: ABC123“ ans Ende von `detail` und liefert sie dort zurück; eine Zeile, die du selbst in `detail` schreibst, zählt genauso.
 
   Fehlt eine Angabe, entsteht der Entwurf trotzdem, das [Festschreiben](api-festschreiben.md#festschreiben-und-versenden) antwortet mit `422` und nennt Position und Feld.

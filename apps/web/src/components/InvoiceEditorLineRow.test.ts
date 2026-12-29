@@ -47,6 +47,15 @@ describe("Position im Editor", () => {
     expect(html).toContain('aria-label="Beschreibung zu Position 1 (optional)"');
   });
 
+  it("zeigt die Bestellposition erst mit Wert oder nach dem Menüpunkt, mit Hinweis auf die E-Rechnung (#4440)", () => {
+    expect(render({})).not.toContain("Bestellposition");
+    for (const buyerOrderLine of ["", "20"]) {
+      const html = render({ buyerOrderLine });
+      expect(html).toContain('aria-label="Bestellposition zu Position 1 (optional)"');
+      expect(html).toContain("Nur in der E-Rechnung (BT-132), nicht im PDF");
+    }
+  });
+
   it("zeigt ohne Werte den Knopf zur Beschreibung; das Rabattfeld steht immer in seiner Spalte", () => {
     const html = render({});
     expect(html).toContain("Beschreibung ergänzen");

@@ -144,6 +144,8 @@ export interface InvoiceDocumentLine {
   detail?: string;
   /** Artikelnummer des Verkäufers (BT-155), aus dem Artikel übernommen; leer = keine */
   itemNumber?: string;
+  /** Position in der Bestellung des Kunden (BT-132, Referenced purchase order line reference), nur im XML; fehlt oder leer = keine */
+  buyerOrderLine?: string;
   quantity: Millis;
   /** Bezeichnung der Einheit auf dem Blatt: fest (UNITS) oder eigene (#748) */
   unit: string;

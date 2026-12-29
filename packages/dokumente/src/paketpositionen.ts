@@ -66,6 +66,7 @@ function bundleLine(members: InvoiceDocumentLine[], section: string, withRate: b
   const first = members[0]!;
   const net = members.reduce((sum, line) => sum + line.net, 0);
   const name = section || t.bundle;
+  const orderLine = first.buyerOrderLine?.trim();
   return {
     position: first.position,
     description: withRate ? `${name} (${t.rate(first.taxRate)})` : name,
@@ -76,5 +77,7 @@ function bundleLine(members: InvoiceDocumentLine[], section: string, withRate: b
     unitPrice: net,
     taxRate: first.taxRate,
     net,
+    // BT-132 nennt höchstens eine Bestellposition: nur, wenn sie für alle Positionen der Pauschale gilt
+    ...(orderLine && members.every((line) => line.buyerOrderLine?.trim() === orderLine) ? { buyerOrderLine: orderLine } : {}),
   };
 }

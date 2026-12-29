@@ -63,6 +63,8 @@ export interface LineState extends PositionsZuordnung {
   confirmationPosition?: number | null;
   /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
   deliveryNoteId?: string | null;
+  /** Nur in der Rechnung: Position in der Bestellung des Kunden (BT-132, #4440); null = keine, "" = Feld offen und noch leer */
+  buyerOrderLine?: string | null;
   /** Nur in der Rechnung: Kaution (#1664), siehe wirksam */
   kaution?: boolean;
 }
@@ -175,6 +177,7 @@ export function toLineState(line: EditorLine): LineState {
     hideImage: line.hideImage ?? false,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
+    ...(line.buyerOrderLine ? { buyerOrderLine: line.buyerOrderLine } : {}),
     ...(line.kaution ? { kaution: true } : {}),
   };
 }
@@ -218,6 +221,7 @@ export type ParsedLine = InvoiceLineInput &
     hideImage: boolean;
     confirmationPosition?: number | null;
     deliveryNoteId?: string;
+    buyerOrderLine?: string;
     kaution?: boolean;
     valid: boolean;
     discountError: boolean;
@@ -271,6 +275,7 @@ export function parseLine(eingabe: LineState): ParsedLine {
     hideImage: line.hideImage,
     confirmationPosition: line.confirmationPosition ?? null,
     ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
+    ...(line.buyerOrderLine?.trim() ? { buyerOrderLine: line.buyerOrderLine.trim() } : {}),
     ...(line.kaution ? { kaution: true } : {}),
   } satisfies Partial<ParsedLine>;
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;

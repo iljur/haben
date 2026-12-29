@@ -4,6 +4,7 @@ import { type LineState, newLineKey, nullPosition, type PositionsFeld, positions
 import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
 import { canRemoveLine, KindTag, kautionActions, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
 import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
+import { BuyerOrderLineField, buyerOrderLineActions } from "./BuyerOrderLine.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
 import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
@@ -80,6 +81,14 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
             />
           ) : (
             <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
+          )}
+          {!quote && typeof line.buyerOrderLine === "string" && (
+            <BuyerOrderLineField
+              nummer={nummer}
+              lineKey={line.key}
+              value={line.buyerOrderLine}
+              onChange={(buyerOrderLine) => updateLine(line.key, { buyerOrderLine })}
+            />
           )}
         </LineTitle>
       </div>
@@ -284,7 +293,9 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
           ueberschrift: line.kind !== "alternative",
         }),
         ...(quote ? lineImageActions(line, (patch) => updateLine(line.key, patch)) : []),
-        ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : kautionActions(editor, line)),
+        ...(quote
+          ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering))
+          : [...buyerOrderLineActions(line, (patch) => updateLine(line.key, patch)), ...kautionActions(editor, line)]),
         ...(inCatalog || vertrieb
           ? []
           : [

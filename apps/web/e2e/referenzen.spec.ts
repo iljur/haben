@@ -33,6 +33,7 @@ async function archivieren(page: Page) {
 const arten = (bereich: Locator) => bereich.getByLabel(/^Art der Referenz in Zeile \d$/);
 // Genau dieser Name: Die offene Liste heißt „… (optional) Einträge“
 const kennung = (bereich: Locator) => bereich.getByLabel("Was die Nummer bezeichnet (optional)", { exact: true });
+const bestellposition = (page: Page) => page.getByLabel("Bestellposition zu Position 1 (optional)", { exact: true });
 const hinzufuegen = (bereich: Locator) => bereich.getByRole("button", { name: "Referenz hinzufügen", exact: true });
 
 test("Bestellung und Vertrag stehen am Kontakt und kommen in die neue Rechnung, eine eigene Nummer bleibt", async ({ page }) => {
@@ -93,6 +94,16 @@ test("Referenzen hinzufügen, Art wechseln und entfernen; gespeichert stehen sie
 
   await bezeichnungFeld(page, 1).fill("Wartung der Zähleranlage");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("80,00");
+  // Bestellposition der Position (BT-132, #4440): Der Menüpunkt legt den Fokus ins neue Feld und fehlt danach
+  const mehr = page.getByRole("button", { name: "Mehr zu Position 1", exact: true });
+  await mehr.click();
+  await page.getByRole("menuitem", { name: /^Bestellposition angeben/ }).click();
+  await expect(bestellposition(page)).toBeFocused();
+  await page.keyboard.type("20");
+  await mehr.click();
+  await expect(page.getByRole("menuitem", { name: "Duplizieren", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Bestellposition angeben/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   const url = page.url();
@@ -103,6 +114,7 @@ test("Referenzen hinzufügen, Art wechseln und entfernen; gespeichert stehen sie
     await expect(arten(gespeichert)).toHaveCount(2);
     await expect(referenzFeld(gespeichert, "Abrechnungsobjekt")).toHaveValue("DE0001234567");
     await expect(kennung(gespeichert)).toContainText("Zählpunkt");
+    await expect(bestellposition(page)).toHaveValue("20");
   } finally {
     await editorMenue(page, "Entwurf löschen");
     await bestaetigen(page, "Entwurf löschen");

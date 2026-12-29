@@ -87,8 +87,10 @@ const draftFields = draftSchema.shape;
 // Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
 // Eine Kaution (#1664) nehmen nur Rechnungsentwürfe an (invoiceDraftLineInputSchema)
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
+// Die Bestellposition (#4440) kennt nur die Rechnung (invoiceDraftLineInputSchema)
 const lineFields = draftFields.lines.element.omit({
   kaution: true,
+  buyerOrderLine: true,
   discount: true,
   confirmationPosition: true,
   deliveryNoteId: true,
@@ -133,9 +135,12 @@ export const lineInputSchema = z
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
 
-/** Position eines Rechnungsentwurfs; eine Kaution (#1664) gibt es in Angeboten und wiederkehrenden Rechnungen nicht */
+/** Position eines Rechnungsentwurfs; Kaution (#1664) und Bestellposition (#4440) gibt es in Angeboten und wiederkehrenden Rechnungen nicht */
 const invoiceDraftLineInputSchema = lineInputSchema
   .extend({
+    buyerOrderLine: draftFields.lines.element.shape.buyerOrderLine.describe(
+      "Position in der Bestellung des Kunden, in der E-Rechnung BT-132; steht nicht im PDF. Die Bestellnummer dazu ist buyerOrderReference. Leer = keine",
+    ),
     kaution: draftFields.lines.element.shape.kaution.describe(
       "Kaution: zählt nur zum Gesamtbetrag und bucht auf „Erhaltene Kautionen“ statt auf Erlöse. Nur auf normalen Rechnungen in Euro, mit taxRate 0 und unitPrice über 0, ohne arbeitskosten und Skonto (`skonto: []`). Fehlt = nein",
     ),
@@ -353,6 +358,7 @@ export const invoiceSchema = z
     discount: discountOut,
     lines: z.array(
       lineSchema.extend({
+        buyerOrderLine: z.string().describe("Position in der Bestellung des Kunden, in der E-Rechnung BT-132; leer = keine"),
         kaution: z.boolean().describe("Kaution: steckt nur in gross, nicht in net und tax der Rechnung"),
         deductionOf: z
           .uuid()

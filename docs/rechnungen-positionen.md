@@ -15,6 +15,7 @@ Positionen erfasst du im [Rechnungseditor](rechnungen.md#so-gehst-du-vor). **Pos
 | Bezeichnung | Name der Position, eine Zeile, z. B. `Beratung Softwarearchitektur`. Pflicht. |
 | Beschreibung | Über **Beschreibung ergänzen**: mehrzeiliger Text zur Position, bis 2000 Zeichen, im PDF kleiner unter der Bezeichnung. |
 | Art.-Nr. | Optional, bis 50 Zeichen, kommt aus dem [Artikelkatalog](rechnungen-artikel.md#artikelkatalog) mit. [Anzeige im PDF](#artikelnummer-im-pdf). |
+| Bestellposition | Über **⋯ → Bestellposition angeben**, siehe [Bestellposition](#bestellposition). |
 | Menge | Bis zu drei Nachkommastellen, z. B. `0,5` oder `152`. Größer als null. |
 | Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-artikel.md#eigene-einheiten) |
 | Einzelpreis | z. B. `95,00`. Für einen Nachlass nimm den [Rabatt](rechnungen-gliederung.md#rabatte). [Preis 0,00](#preis-000). |
@@ -25,6 +26,14 @@ Positionen erfasst du im [Rechnungseditor](rechnungen.md#so-gehst-du-vor). **Pos
 ### Artikelnummer im PDF
 
 Im PDF steht sie als eigene Spalte, wenn eine Position eine Nummer hat; der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung-logo.md#logo-und-blatt) blendet sie aus.
+
+### Bestellposition
+
+Verlangt der Kunde je Position die Zeile seiner Bestellung, trägst du sie hier ein, bis 100 Zeichen. In der E-Rechnung steht sie in BT-132, im PDF nicht.
+
+Die [Bestellnummer](rechnungen-angaben.md#referenznummern) dazu gehört unter **Bestellung und Lieferung**. Storno, Korrektur und Kopie übernehmen beide.
+
+Bei [ausgeblendetem Preis](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) fasst die E-Rechnung Positionen zusammen und nennt die Bestellposition nur, wenn sie bei allen gleich ist.
 
 ### Preis 0,00
 

@@ -15,6 +15,7 @@ import {
   type TaxTreatment,
 } from "@haben/core";
 import { z } from "zod";
+import { REFERENZ_MAX } from "../../../lib/referenzen.ts";
 import { today } from "../../today.ts";
 import { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
 import { referenceFieldsSchema } from "./order-references.ts";
@@ -96,6 +97,8 @@ export const draftSchema = z
           confirmationPosition: z.int().min(1).max(10_000).nullable().default(null),
           /** Lieferschein, den diese Zeile abrechnet (#3546); der Editor führt ihn mit */
           deliveryNoteId: z.uuid().nullable().default(null),
+          /** Position in der Bestellung des Kunden (BT-132, #4440), passend zur Bestellnummer (BT-13); leer = keine */
+          buyerOrderLine: z.string().trim().max(REFERENZ_MAX, `Bestellposition höchstens ${REFERENZ_MAX} Zeichen`).default(""),
           /** Kaution (#1664): Verbindlichkeit statt Erlös, ohne Umsatzsteuer; was sie ausschließt, prüft kautionProblem */
           kaution: z.boolean().default(false),
         }),

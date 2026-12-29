@@ -50,11 +50,11 @@ export function lineWithArticle(
   };
 }
 
-/** In der einzigen leeren Position bleiben Gliederung und Kostenstellen erhalten. Bei eigenen Eingaben kommt der Artikel dahinter. */
+/** In der einzigen leeren Position bleiben Gliederung und Kostenstellen erhalten. Bei eigenen Eingaben, auch einer Bestellposition, kommt der Artikel dahinter. */
 export function insertCatalogLine(lines: LineState[], line: LineState): LineState[] {
   const first = lines[0];
   if (lines.length !== 1 || !first) return [...lines, line];
-  const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount].some((value) => value.trim());
+  const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount, first.buyerOrderLine].some((value) => value?.trim());
   if (hasText || first.quantity !== "1" || first.arbeitskosten || first.kind) return [...lines, line];
   const { heading, textAfter, subtotalAfter, hidePrice, kost1Id, kost2Id, ownAccountId } = first;
   return [

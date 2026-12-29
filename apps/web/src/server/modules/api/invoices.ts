@@ -130,6 +130,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         hidePrice,
         deductionOf,
         kaution,
+        buyerOrderLine,
         ...kosten
       }) => ({
         position,
@@ -148,6 +149,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         hidePrice,
         deductionOf,
         kaution: kaution ?? false,
+        buyerOrderLine: buyerOrderLine ?? "",
       }),
     ),
     createdAt: invoice.createdAt.toISOString(),

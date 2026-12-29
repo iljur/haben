@@ -74,6 +74,7 @@ export const lineInputOf = (line: InvoiceLine): LineInput => ({
   ...lineLayout(line),
   confirmationPosition: line.confirmationPosition,
   deliveryNoteId: line.deliveryNoteId,
+  buyerOrderLine: line.buyerOrderLine ?? "",
   kaution: line.kaution ?? false,
 });
 

@@ -63,6 +63,18 @@ it("hält den Lieferschein einer Position vom Laden bis zum Speichern (#3546)", 
   expect(parseLine(toLineState({ ...position, deliveryNoteId: null }))).not.toHaveProperty("deliveryNoteId");
 });
 
+it("hält die Bestellposition vom Laden bis zum Speichern, ohne Angabe steht kein Feld (#4440)", () => {
+  const gespeichert = parseLine(zeile({ ...gueltig, buyerOrderLine: " 20 " }));
+  expect(gespeichert.buyerOrderLine).toBe("20");
+  expect(parseLine(toLineState(gespeichert)).buyerOrderLine).toBe("20");
+  expect(toLineState({ ...gespeichert, buyerOrderLine: "" }).buyerOrderLine).toBeUndefined();
+  // Geöffnet und leer gelassen: Das Feld fehlt, Angebot und Auftragsbestätigung kennen es nicht
+  expect(parseLine(zeile({ ...gueltig, buyerOrderLine: "" }))).not.toHaveProperty("buyerOrderLine");
+  // Ein Artikel aus dem Katalog verdrängt sie nicht
+  const erste = zeile({ buyerOrderLine: "20" });
+  expect(insertCatalogLine([erste], zeile(gueltig))).toHaveLength(2);
+});
+
 describe("positionsFehler", () => {
   it("ist ohne Fehler für eine vollständige Position", () => {
     expect(positionsFehler(zeile(gueltig))).toEqual(ohneFehler);
