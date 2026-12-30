@@ -27,7 +27,7 @@ export function buyerOrderLineActions(
   ];
 }
 
-/** Schmal, der Name darüber wie bei den übrigen Feldern; dass die Angabe nicht im PDF steht, sagt der Menüpunkt */
+/** So breit wie der Name darüber; dass die Angabe nicht im PDF steht, sagt der Menüpunkt */
 export function BuyerOrderLineField(props: { nummer: string; lineKey: number; value: string; onChange: (value: string) => void }) {
   return (
     <Field label="Bestellposition (BT-132)" className="line-bestellposition">
