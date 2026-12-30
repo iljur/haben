@@ -1,3 +1,4 @@
+import type { Buyer } from "@haben/dokumente";
 import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
@@ -13,6 +14,7 @@ import {
   MAX_DUNNING_FEE,
   mahnText,
   inCents,
+  kontaktMitEmpfaenger,
 } from "@haben/core";
 import {
   buildDunningDraftPdf,
@@ -36,7 +38,8 @@ import { listInvoices } from "./invoices.ts";
 import { earlierLevelReason, geltendeMahnungen, letzteStufe, nextLevel } from "./mahnstufe.ts";
 import { importedDunnings } from "./mahnung-altbestand.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
-import { faelligeForderung, type Forderung, mitRaten, planAus } from "./ratenzahlung.ts";
+import { owed } from "./forderung.ts";
+import { faelligeForderung, type Forderung } from "./ratenzahlung.ts";
 import { gestaltungFuerEditor, loadCompany, loadLetterhead, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -105,25 +108,6 @@ export async function overdueInvoices(today: string) {
   });
 }
 
-/**
- * Was der Kunde je Rechnung schuldet: deren offener Betrag abzüglich der noch offenen Korrekturen (Gutschriften).
- * In der Rechnungsliste stehen beide getrennt, gemahnt wird nur der Rest.
- *
- * Die Minderung bleibt hier und wandert nicht in die Anzeige der Liste: Eine festgeschriebene Kundenkorrektur mindert
- * die Forderung, auch bevor jemand sie mit der Rechnung verrechnet; verrechnet wird nur, was ohne Bankumsatz
- * ausgeglichen werden soll. Eine verrechnete Korrektur steht selbst auf 0 und zählt deshalb nicht doppelt (#877,
- * `rechnungen.review.test.ts` und `offene-posten.test.ts` halten das fest).
- */
-function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
-  return list.map((invoice) => {
-    if (invoice.kind !== "rechnung") return invoice;
-    const corrections = list.filter((c) => c.kind === "korrektur" && c.correctsId === invoice.id);
-    const open = invoice.open + corrections.reduce((sum, c) => sum + c.open, 0);
-    // Die offene Korrektur zählt auch bei den Raten wie eine Zahlung und deckt die ersten
-    return { ...invoice, open, ...(invoice.raten && mitRaten(invoice.raten.faelligLautRechnung, planAus(invoice.raten), open)) };
-  });
-}
-
 /** Festgeschriebene Rechnung mit dem, was der Kunde schuldet; undefined, wenn es keine mit dieser Id gibt */
 export async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
   const invoice = owed(await listInvoices(today, undefined, q)).find((i) => i.id === invoiceId);
@@ -161,6 +145,13 @@ export function zuMahnen(invoice: Parameters<typeof faelligeForderung>[0] & { do
   );
 }
 
+/** Kunde wie auf dem Blatt, also der Kontakt von heute; zur Anzeige auf einem Sammelkontakt mit Empfänger (#4484) */
+async function kundeHeute(invoice: { customer: string; customerLabel: string }, beleg: { buyer: Buyer | null; contactId: string | null } | undefined) {
+  if (!beleg?.buyer) return { customer: invoice.customer, customerLabel: invoice.customerLabel };
+  const { name, empfaenger } = await withCurrentBuyer(db, beleg.buyer, beleg.contactId);
+  return { customer: name, customerLabel: kontaktMitEmpfaenger(name, empfaenger?.name) };
+}
+
 /**
  * Vorschlag für eine neue Mahnung: nächste Stufe, Frist, Gebühr und Texte aus den Einstellungen. null, wenn es die
  * Rechnung nicht gibt: Die Mahnungsseite zeigt dann 404 wie jede Detailseite.
@@ -188,8 +179,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       documentType: invoice.documentType,
       issueDate: invoice.issueDate,
       dueDate: forderung.seit,
-      // Der Empfänger wie auf dem Blatt: der Kontakt von heute, nicht der auf der Rechnung
-      customer: beleg?.buyer ? (await withCurrentBuyer(db, beleg.buyer, beleg.contactId)).name : invoice.customer,
+      ...(await kundeHeute(invoice, beleg)),
       ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       kundennummer: beleg?.buyer?.kundennummer ?? "",
       open: forderung.betrag,

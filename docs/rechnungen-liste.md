@@ -10,7 +10,7 @@ Unter **Rechnungen** findest du alle Rechnungen mit ihrem Status, vom Entwurf bi
 
 ## Die Liste
 
-Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
+Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete, ein Papierflieger [von Hand als versendet markierte](rechnungen-versenden.md#anders-versendet).
 
 - **Suchfeld:** filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet).
 - **Viele Rechnungen:** Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.
@@ -63,6 +63,8 @@ Entwürfe fehlen in der ZIP. Eine ZIP fasst höchstens 500 Einträge; findet der
 
 ## Festgeschriebene Rechnung
 
+Eine [ohne PDF übernommene Rechnung](rechnungen-fremdsystem.md#e-rechnung-ohne-pdf) hat nur ihre XML-Datei: Sie steht statt des PDFs auf der Seite (als Angaben aus der Datei), beim Herunterladen, in der ZIP und beim Teilen; **Drucken** entfällt.
+
 Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen und den Anfang der Prüfsumme des PDFs. **PDF öffnen** zeigt es in einem eigenen Tab.
 
 ### Der nächste Schritt
@@ -108,4 +110,4 @@ Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korr
 - **Nicht teilbar:** Entwürfe, und eine Mahnung, solange die Rechnung [vom Mahnen ausgenommen](rechnungen-mahnen.md#vom-mahnen-ausnehmen) ist.
 - **Fehlt der Punkt**, kann dein Browser keine Dateien teilen, etwa Firefox am Rechner und unter Android. Außerdem braucht es HTTPS.
 
-Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet, und unter [Per E-Mail](rechnungen-versenden.md#per-e-mail-versenden) steht nichts davon.
+Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet; das trägst du mit [Als versendet markieren](rechnungen-versenden.md#anders-versendet) nach.

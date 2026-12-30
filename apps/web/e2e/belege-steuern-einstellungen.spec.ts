@@ -311,6 +311,53 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
 });
 
+test("Belege per E-Mail: übersprungene Anhänge stehen auf der Belegseite, bis man sie abhakt (#4424)", async () => {
+  await go("/belege");
+  const karte = page.getByRole("region", { name: "Nicht übernommene Anhänge aus E-Mails" });
+  await expect(karte).toHaveCount(0);
+
+  // Die Mails mit beschädigtem PDF sind älter als zwölf fehlerfreie
+  const sql = testClient(databaseUrlFuer(DURCHLAUF));
+  try {
+    await sql`insert into inbox_messages (message_id, sender, subject, skipped, created_at) values
+      ('<e2e-1@lieferant.example>', 'Lieferant <rechnung@lieferant.example>', 'Ihre Rechnung 4711', array['Rechnung-4711.pdf: Die Datei ist beschädigt oder kein echtes PDF oder Bild. Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML.'], now() - interval '2 days'),
+      ('<e2e-2@lieferant.example>', 'rechnung@funknetz.example', 'Rechnung Dezember', array['Rechnung.docx: Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML.'], now() - interval '1 day')`;
+    await sql`insert into inbox_messages (message_id, sender, subject, duplicates) select '<e2e-gut-' || n || '@lieferant.example>', 'a@lieferant.example', 'Gut ' || n, 1 from generate_series(1, 12) n`;
+  } finally {
+    await sql.end();
+  }
+
+  await go("/belege");
+  await expect(karte.getByText("2 Mails", { exact: true })).toBeVisible();
+  await expect(karte).toContainText("Ihre Rechnung 4711");
+  await expect(karte).toContainText("von Lieferant <rechnung@lieferant.example>");
+  await expect(karte).toContainText("Rechnung-4711.pdf: Die Datei ist beschädigt");
+  await ohneAxeVerstoesse(page, ["/belege"]);
+
+  await karte.locator(".history-row", { hasText: "Rechnung Dezember" }).getByRole("button", { name: "Abhaken" }).click();
+  await expect(page.getByText("Mail abgehakt.")).toBeFocused();
+  await expect(karte.getByText("1 Mail", { exact: true })).toBeVisible();
+
+  // Das Protokoll in den Einstellungen: beide noch da, blätterbar und gefiltert
+  await karte.getByRole("link", { name: "Abgerufene Mails" }).click();
+  const protokoll = page.getByRole("region", { name: "Abgerufene Mails" });
+  await expect(protokoll.getByRole("listitem")).toHaveCount(2);
+  await expect(protokoll).toContainText("Rechnung Dezember");
+  await expect(protokoll.getByRole("link", { name: "Mit Übersprungenem" })).toHaveAttribute("aria-current", "page");
+  await protokoll.getByRole("link", { name: "Alle" }).click();
+  await expect(protokoll.getByRole("listitem")).toHaveCount(10);
+  await expect(protokoll.getByRole("link", { name: "Alle" })).toHaveAttribute("aria-current", "page");
+  await protokoll.getByRole("button", { name: "Mehr anzeigen" }).click();
+  await expect(protokoll.getByRole("listitem")).toHaveCount(14);
+  await expect(protokoll.getByRole("button", { name: "Mehr anzeigen" })).toHaveCount(0);
+  // Der Knopf ist weg: Der Fokus steht auf der ersten nachgeladenen Mail
+  await expect(protokoll.getByRole("listitem").nth(10)).toBeFocused();
+
+  await go("/belege");
+  await karte.getByRole("button", { name: "Abhaken" }).click();
+  await expect(karte).toHaveCount(0);
+});
+
 test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
   await go("/einstellungen?bereich=email");
   const card = page.getByRole("form", { name: "Belege per E-Mail" });
@@ -540,18 +587,32 @@ test("Fristen und Kalender-Abo", async () => {
   expect((await page.request.get(zweiterLink)).status()).toBe(404);
 });
 
-test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinweise aus den Fristen (#1240)", async () => {
-  /** Alle Fristen aufklappen und die Titel der Einkommensteuer-Vorauszahlungen und Voranmeldungen zählen */
+test("Keine Vorauszahlungen: jedes Kästchen nimmt nur die Hinweise seiner Steuer aus den Fristen (#1240, #4380)", async () => {
+  /** Alle Fristen aufklappen und die Titel der Vorauszahlungen je Steuer und der Voranmeldungen zählen */
   const zaehlen = async () => {
     await go("/fristen");
     await alleFristenZeigen(page);
     return {
       vorauszahlungen: await page.getByRole("link", { name: /^Einkommensteuer-Vorauszahlung \d\/\d{4}$/ }).count(),
+      gewerbesteuer: await page.getByRole("link", { name: /^Gewerbesteuer-Vorauszahlung \d\/\d{4}$/ }).count(),
       voranmeldungen: await page.getByRole("link", { name: /^UStVA/ }).count(),
     };
   };
+  /** Gewerbesteuer zahlt nur ein Gewerbebetrieb; gibt die bisherige Einkunftsart zurück */
+  const einkunftsartSetzen = async (wert: string) => {
+    await go("/einstellungen");
+    const firma = page.getByRole("form", { name: "Firmendaten" });
+    const bisher = await firma.getByLabel("Einkunftsart").inputValue();
+    await firma.getByLabel("Einkunftsart").selectOption(wert);
+    await firma.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+    return bisher;
+  };
+  expect((await zaehlen()).gewerbesteuer).toBe(0);
+  const einkunftsart = await einkunftsartSetzen("gewerbe");
   const vorher = await zaehlen();
   expect(vorher.vorauszahlungen).toBeGreaterThan(0);
+  expect(vorher.gewerbesteuer).toBeGreaterThan(0);
   expect(vorher.voranmeldungen).toBeGreaterThan(0);
 
   await go("/einstellungen?bereich=persoenlich");
@@ -565,14 +626,24 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
 
   await go("/einstellungen?bereich=persoenlich");
   await expect(kaestchen).toBeChecked();
-  expect(await zaehlen()).toEqual({ vorauszahlungen: 0, voranmeldungen: vorher.voranmeldungen });
+  expect(await zaehlen()).toEqual({ ...vorher, vorauszahlungen: 0 });
+
+  await go("/einstellungen?bereich=persoenlich");
+  const gewerbesteuer = taxpayer.getByRole("checkbox", { name: "Keine Gewerbesteuer-Vorauszahlungen festgesetzt" });
+  await expect(gewerbesteuer).toHaveAccessibleDescription(/nur eine Erinnerung/);
+  await gewerbesteuer.check();
+  await taxpayer.getByRole("button", { name: "Speichern" }).click();
+  await expect(taxpayer.getByRole("status")).toBeVisible();
+  expect(await zaehlen()).toEqual({ ...vorher, vorauszahlungen: 0, gewerbesteuer: 0 });
 
   // Abgewählt sind die Hinweise wieder da, für die folgenden Tests wie vorher
   await go("/einstellungen?bereich=persoenlich");
   await kaestchen.uncheck();
+  await gewerbesteuer.uncheck();
   await taxpayer.getByRole("button", { name: "Speichern" }).click();
   await expect(taxpayer.getByRole("status")).toBeVisible();
   expect(await zaehlen()).toEqual(vorher);
+  await einkunftsartSetzen(einkunftsart);
 });
 
 // FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer

@@ -13,6 +13,9 @@ const templates = join(PACKAGE_DIR, "templates");
 const workspace = mkdtempSync(join(tmpdir(), "haben-render-test-"));
 const client = createRenderClient({ timeoutMs: 3_000 });
 
+/** Läuft bis ins Zeitlimit. Verschachtelt, weil Typst bei range die ganze Liste anlegt: range(4000000000) belegt etwa 3 GB je Sekunde */
+const ENDLOS = "#{ for i in range(100000) { for j in range(100000) { } } }";
+
 afterAll(() => {
   client.close();
   rmSync(workspace, { recursive: true, force: true });
@@ -66,13 +69,48 @@ describe("Render-Prozess", () => {
   });
 
   it("beendet eine zu lange Vorlage hart und rendert danach weiter", async () => {
-    const lang = vorlage("lang.typ", "#{ for i in range(4000000000) { } }");
+    const lang = vorlage("lang.typ", ENDLOS);
     await expect(client.render(lang)).rejects.toThrow(/Zeitlimit/);
     await expect(client.render(vorlage("kurz.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
   }, 15_000);
 
+  it("beendet eine Vorlage über der Speichergrenze und rendert danach weiter", async () => {
+    const knapp = createRenderClient({ timeoutMs: 5_000, maxMemoryBytes: 250 * 1024 * 1024 });
+    try {
+      // Endlich, damit der Test auch ohne die Grenze nur rund 0,5 GB belegt
+      await expect(knapp.render(vorlage("speicher.typ", "#{ let a = range(15000000); a.len() }"))).rejects.toThrow(/Speicherlimit/);
+      await expect(knapp.render(vorlage("speicher-danach.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
+      // Auch im schon benutzten Prozess endet der Auftrag mit der Meldung
+      await expect(knapp.render(vorlage("speicher2.typ", "#{ let a = range(15000001); a.len() }"))).rejects.toThrow(/Speicherlimit/);
+    } finally {
+      knapp.close();
+    }
+  }, 15_000);
+
+  it("rechnet einem Auftrag den Speicher früherer Aufträge nicht an", async () => {
+    // Behält je Auftrag 150 MB, wie der Cache von Typst Bilder früherer Aufträge, und nennt seinen Prozess
+    const worker = join(workspace, "behaelt.ts");
+    writeFileSync(
+      worker,
+      `const belegt = [];
+process.on("message", ({ id }) => {
+  belegt.push(Buffer.alloc(150 * 1024 * 1024, 1));
+  setTimeout(() => process.send({ id, ok: true, sheet: { svg: String(process.pid), pages: belegt.length } }), 300);
+});`,
+    );
+    const warm = createRenderClient({ workerPath: worker, maxMemoryBytes: 300 * 1024 * 1024 });
+    try {
+      const erster = await warm.render(vorlage("eins.typ", ""));
+      const zweiter = await warm.render(vorlage("zwei.typ", ""));
+      expect([erster.pages, zweiter.pages]).toEqual([1, 1]);
+      expect(zweiter.svg).not.toBe(erster.svg);
+    } finally {
+      warm.close();
+    }
+  }, 15_000);
+
   it("arbeitet Aufträge hinter einem abgebrochenen ab", async () => {
-    const lang = client.render(vorlage("lang2.typ", "#{ for i in range(4000000000) { } }"));
+    const lang = client.render(vorlage("lang2.typ", ENDLOS));
     const danach = client.render(vorlage("danach.typ", "Danach"));
     await expect(lang).rejects.toThrow(/Zeitlimit/);
     await expect(danach).resolves.toMatchObject({ pages: 1 });
@@ -103,7 +141,7 @@ describe("Render-Prozess", () => {
     const fonts = [{ sha256: "testschrift-neustart", base64: Buffer.from(testschrift()).toString("base64") }];
     const job = { ...vorlage("neustart.typ", `#set text(font: "${TESTSCHRIFT_FAMILIE}")\nHallo`), fonts };
     expect((await client.render(job)).missingFonts).toEqual([]);
-    await expect(client.render(vorlage("lang3.typ", "#{ for i in range(4000000000) { } }"))).rejects.toThrow(/Zeitlimit/);
+    await expect(client.render(vorlage("lang3.typ", ENDLOS))).rejects.toThrow(/Zeitlimit/);
     expect((await client.render(job)).missingFonts).toEqual([]);
   }, 15_000);
 

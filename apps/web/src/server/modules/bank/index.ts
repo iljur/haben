@@ -41,11 +41,13 @@ export {
   auszugAendernSchema,
   auszugAnlegen,
   auszugAnlegenSchema,
+  auszugDateiProblem,
+  auszugEinliefern,
   auszugFestschreiben,
   auszugLoeschen,
   auszugStornieren,
 } from "./kontoauszug.ts";
-export { type Auszug, auszugDatei, auszugKandidaten, auszugListe, auszugZumUmsatz } from "./kontoauszug-lesen.ts";
+export { type Auszug, auszugDatei, auszugKandidaten, auszugKonto, auszugListe, auszugMitKonto, auszugZumUmsatz } from "./kontoauszug-lesen.ts";
 export {
   accountSchema,
   accountSettingsSchema,
@@ -149,6 +151,7 @@ export {
   type SepaTransferInput,
   type TransferCandidate,
 } from "./sepa-transfers.ts";
+export { faelligeZahlungen, type FaelligeZahlung } from "./faellige-zahlungen.ts";
 export { belegGirocode, belegGirocodeFuer, type BelegGirocode, type GirocodeVariante } from "./beleg-girocode.ts";
 export {
   cashInvoiceCandidates,

@@ -1,5 +1,5 @@
 import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
-import { invoiceFilename, legalLines, texts, type Language, xmlBytes } from "@haben/dokumente";
+import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
@@ -18,8 +18,9 @@ import { replacedByNumber } from "./quote-revision.ts";
 import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
-import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
-import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
+import { ansprechpartnerEmailOf, empfaengerMitQuelle, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
+import { kaeuferLautBeleg } from "./sammelkontakt-empfaenger.ts";
+import { generatedPdf, generatedPdfAttachment, invoiceXml } from "../../erzeugtes-pdf.ts";
 import { assertNotHeld } from "./dunning-hold.ts";
 import { today as serverToday } from "../../today.ts";
 
@@ -113,9 +114,8 @@ export async function invoiceAttachments(invoice: typeof schema.invoices.$inferS
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
-  if (invoice.xml && invoice.format !== "zugferd") {
-    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: Buffer.from(xmlBytes(invoice.xml)), contentType: "application/xml" });
-  }
+  const xml = invoice.format !== "zugferd" ? await invoiceXml(invoice) : null;
+  if (xml) attachments.push({ filename: invoiceFilename(invoice, "xml"), content: xml, contentType: "application/xml" });
   return attachments;
 }
 
@@ -126,14 +126,14 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   const { settings } = versand;
   const values = invoiceValues(invoice, await documentGross(invoice), versand.company.zahlungslink);
   const templates = mailChoices(versand, invoiceTemplateKind(invoice), invoice.language, values, senderName);
-  const empfaenger = await empfaengerMitQuelle(invoice);
+  const empfaenger = await rechnungsEmpfaenger(invoice);
   return {
     to: empfaenger.to,
     empfaengerQuelle: empfaenger.quelle,
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,
-    ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
+    ansprechpartnerEmail: ansprechpartnerEmailOf(kaeuferLautBeleg(invoice) ?? invoice.buyer),
     ...signaturVorschau(versand, invoice.language),
     attachments: (await invoiceAttachments(invoice)).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
@@ -162,10 +162,12 @@ export async function deliverInvoiceMail(actor: string, invoiceId: string, input
   const { settings, company, marke, signatur } = await belegVersand(invoice);
   if (!settings) throw new MailError(NO_ACCESS);
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
+  // Nennt der Beleg den Empfänger hinter einem Sammelkontakt (#4486), gibt es dessen Ansprechpartner dort nicht
+  const kopieAn = ansprechpartnerEmailOf(kaeuferLautBeleg(invoice) ?? invoice.buyer);
   return send(actor, {
     kind: "rechnung",
     to: mail.to,
-    ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
+    ...(mail.ansprechpartnerCopy && kopieAn ? { cc: kopieAn } : {}),
     ...blindCopy(mail, settings),
     ...(marke ? { absender: marke } : {}),
     subject: mail.subject,

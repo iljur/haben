@@ -39,6 +39,7 @@ import {
   type SheetTextPart,
   templateInputs,
   texts,
+  belegAnEmpfaenger,
 } from "@haben/dokumente";
 import { z } from "zod";
 import { db } from "../../db/index.ts";
@@ -300,7 +301,7 @@ export async function documentPreview(input: PreviewInput, { vertrieb = false } 
   const angebot = input.kind === "angebot" ? await quotePreviewDocument(input, seller, buyer, letterhead) : null;
   const data = angebot
     ? quotePdfData(angebotMitPlatzhaltern(angebot, saetze))
-    : pdfData(rechnungMitPlatzhaltern(invoiceDocument(mitLieferscheinen, seller, buyer, letterhead, directDebit, deducted), saetze));
+    : pdfData(rechnungMitPlatzhaltern(belegAnEmpfaenger(invoiceDocument(mitLieferscheinen, seller, buyer, letterhead, directDebit, deducted)), saetze));
   const { draft: _noMark, ...sheet } = asDraft(data, t);
   return renderPreview(
     input.kind === "angebot" ? "angebot" : "rechnung",
@@ -339,7 +340,7 @@ export async function renderPreview(
   } catch (error) {
     if (layout) throw new DocumentPreviewError(`Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}`);
     throw new DocumentPreviewError(
-      `Die Vorschau ließ sich nicht erzeugen. ${error instanceof Error && error.message.includes("Zeitlimit") ? error.message : "Das PDF ist davon nicht betroffen."}`,
+      `Die Vorschau ließ sich nicht erzeugen. ${error instanceof Error && /Zeitlimit|Speicherlimit/.test(error.message) ? error.message : "Das PDF ist davon nicht betroffen."}`,
     );
   }
 }

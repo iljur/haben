@@ -86,6 +86,7 @@ import {
   KONFESSIONEN,
   type Beschaeftigungsart,
   type Bestandteil,
+  type LohnDienstwagen,
   type Konfession,
   type LohnStammdaten,
   type LstaKennzahlen,
@@ -143,8 +144,10 @@ export interface TaxpayerPerson {
  */
 export interface TaxpayerData {
   a?: TaxpayerPerson;
-  /** Keine Einkommensteuer-Vorauszahlungen festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
+  /** Keine Vorauszahlungen zur Einkommensteuer (GmbH, UG: Körperschaftsteuer) festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
   keineVorauszahlungen?: boolean;
+  /** Dasselbe für die Gewerbesteuer (#4380) */
+  keineGewerbesteuerVorauszahlungen?: boolean;
   /** Eigener Prozentsatz vom Gewinn für die Steuer-Rücklage (#1629), in Basispunkten */
   ruecklageSatz?: BasisPoints;
   /** Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (#4219); `jahr`: für welches Jahr zuletzt gespeichert */
@@ -584,15 +587,21 @@ export const vatFrequencies = pgTable(
 /**
  * Dauerfristverlängerung je Jahr (§ 46–48 UStDV): besteht sie, und welche Sondervorauszahlung ist angemeldet? Gesetzt
  * mit der Echtübermittlung des Antrags oder von Hand, wenn der Antrag außerhalb von Haben gestellt wurde. Ein Jahr ohne
- * Zeile übernimmt die letzte davor.
+ * Zeile übernimmt die letzte davor, aber ohne deren Beginn.
  */
-export const vatExtensions = pgTable("vat_extensions", {
-  year: smallint("year").primaryKey(),
-  active: boolean("active").notNull(),
-  /** Angemeldete Sondervorauszahlung (volle Euro); null bei vierteljährlicher Abgabe oder ohne Anmeldung */
-  sondervorauszahlung: bigint("sondervorauszahlung", { mode: "number" }).$type<Cents>(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const vatExtensions = pgTable(
+  "vat_extensions",
+  {
+    year: smallint("year").primaryKey(),
+    active: boolean("active").notNull(),
+    /** Angemeldete Sondervorauszahlung (volle Euro); null bei vierteljährlicher Abgabe oder ohne Anmeldung */
+    sondervorauszahlung: bigint("sondervorauszahlung", { mode: "number" }).$type<Cents>(),
+    /** Erster Monat des ersten Zeitraums mit Verlängerung (§ 48 Abs. 1 Satz 1 UStDV); null: das ganze Jahr bzw. ab der Gründung */
+    fromMonth: smallint("from_month"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("vat_extensions_from_month", sql`${t.fromMonth} between 1 and 12`)],
+);
 
 /** Prüfungen und Übermittlungen des Antrags auf Dauerfristverlängerung bzw. der Sondervorauszahlung (USt 1 H), nur anhängen */
 export const vatExtensionSubmissions = pgTable(
@@ -1214,6 +1223,8 @@ export const inboxSettings = pgTable(
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     /** Mails nicht freigegebener Absender beim letzten Abruf (nur die Zahl, ohne Absender und Betreff) */
     lastRejected: integer("last_rejected").notNull().default(0),
+    /** Mails ohne möglichen Beleg beim letzten Abruf, ebenso nur die Zahl (#4424) */
+    lastWithoutReceipt: integer("last_without_receipt").notNull().default(0),
     lastError: text("last_error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1245,6 +1256,16 @@ export const inboxMessages = pgTable("inbox_messages", {
   duplicates: integer("duplicates").notNull().default(0),
   /** Übersprungene Anhänge mit Grund */
   skipped: text("skipped").array().notNull().default(sql`'{}'::text[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Abgehakte Hinweise auf übersprungene Anhänge (#4424), je Mail einer; inbox_messages selbst ist nur zu ergänzen */
+export const inboxDismissals = pgTable("inbox_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  inboxMessageId: uuid("inbox_message_id")
+    .notNull()
+    .unique()
+    .references(() => inboxMessages.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -2466,6 +2487,8 @@ export const invoices = pgTable(
     pdfSha256: text("pdf_sha256"),
     xml: text("xml"),
     xmlSha256: text("xml_sha256"),
+    /** Übernommene Rechnung ohne PDF (#4203): das Original als XML-Datei im Dokumentenspeicher, Byte für Byte */
+    xmlFileSha256: text("xml_file_sha256"),
     /** Aus einer wiederkehrenden Rechnung erzeugt, mit dem Termin; je Termin genau eine Rechnung */
     /** Zahlungsart (#445): Überweisung oder Einzug per SEPA-Lastschrift mit dem Mandat; eingezogen wird am Fälligkeitstag */
     paymentMethod: text("payment_method", { enum: INVOICE_PAYMENT_METHODS }).notNull().default("ueberweisung"),
@@ -2558,6 +2581,7 @@ export const invoices = pgTable(
     index("invoices_buyer_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.buyerOrderReference}) gin_trgm_ops`),
     index("invoices_seller_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.sellerOrderReference}) gin_trgm_ops`),
     index("invoices_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
+    index("invoices_empfaenger_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} -> 'empfaenger' ->> 'name') gin_trgm_ops`),
     // Einleitung, Hinweis und Lieferscheinnummer für die Suche (#2075), Ausdruck aus volltext.ts
     index("invoices_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note, t.despatchAdviceReference)}) gin_trgm_ops`),
     index("invoices_gross_search_idx").on(t.gross),
@@ -4560,7 +4584,7 @@ export type BankConnectionAccount = {
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
   fetchFromDerived?: true;
-  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen (Enable Banking, Vivid) */
+  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen */
   lastError?: string;
 };
 
@@ -6243,6 +6267,8 @@ export type LexofficeImportProgress = {
   papierkramEstimates?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
+  /** Lexware Office: archivierte, schon vorhandene und Auftragsdokumente ohne PDF (#1911) */
+  lexofficeOrders?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** Lexware Office: Artikel dieses Laufs im Artikelkatalog (#1910) */
   lexofficeArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */
@@ -6370,7 +6396,7 @@ export const legacyOrderFiles = pgTable(
     mimeType: text("mime_type").notNull(),
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
-    origin: text("origin", { enum: ["sevdesk", "fastbill", "moco", "papierkram", "manuell", "import"] }).notNull(),
+    origin: text("origin", { enum: ["sevdesk", "fastbill", "moco", "papierkram", "lexoffice", "manuell", "import"] }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("legacy_order_files_unique").on(t.orderId, t.sha256)],
@@ -7510,6 +7536,29 @@ export const dunningHolds = pgTable(
 );
 
 /**
+ * Von Hand als versendet markiert (#4488): Die Rechnung ging nicht per E-Mail aus Haben zum Kunden, sondern auf dem Weg
+ * `channel`. Je Rechnung höchstens eine Zeile, löschbar, Setzen und Aufheben stehen im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Die Notiz ist intern.
+ */
+export const manualDispatches = pgTable(
+  "manual_dispatches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    sentOn: date("sent_on", { mode: "string" }).notNull(),
+    channel: text("channel", { enum: ["email", "post", "personal", "other"] }).notNull(),
+    note: text("note"),
+  },
+  (t) => [
+    check("manual_dispatches_channel", sql`${t.channel} in ('email', 'post', 'personal', 'other')`),
+    check("manual_dispatches_note", sql`length(btrim(${t.note})) > 0`),
+  ],
+);
+
+/**
  * Ratenzahlung zu einer offenen Rechnung (#4065) mit dem Schreiben dazu, je Rechnung höchstens eine geltende. Wie eine Mahnung
  * unveränderlich, nur Fälligstellen und Aufheben kommen dazu; eine aufgehobene bleibt stehen. Außerhalb jedes Siegels, ohne
  * Wirkung auf Rechnung, Buchung und Steuer. Was an welcher Rate fehlt, steht nicht hier, sondern folgt aus dem offenen Betrag
@@ -7762,6 +7811,8 @@ export const employees = pgTable(
     art: text("art", { enum: Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]] }).notNull(),
     /** Vereinbartes Monatsgehalt, das regelmäßige Entgelt */
     monatsgehalt: bigint("monatsgehalt", { mode: "number" }).$type<Cents>().notNull(),
+    /** Dienstwagen des Gesellschafter-Geschäftsführers, aus dem die Abrechnung den Sachbezug rechnet (#2293); null ohne */
+    dienstwagen: jsonb("dienstwagen").$type<LohnDienstwagen>(),
     krankenversicherung: text("krankenversicherung", { enum: ["gesetzlich", "privat"] })
       .notNull()
       .default("gesetzlich"),

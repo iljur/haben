@@ -146,7 +146,9 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
   }, 60_000);
 
   it("bricht eine zu lange Vorlage nach dem Zeitlimit ab", async () => {
-    await expect(anlegen({ name: "Lang", art: "beleg", source: `#{ for i in range(4000000000) { } }${FELDER}` })).rejects.toThrow(/Zeitlimit/);
+    // Verschachtelt, damit die Vorlage lange läuft, aber keinen Arbeitsspeicher belegt (range legt die ganze Liste an)
+    const source = `#{ for i in range(100000) { for j in range(100000) { } } }${FELDER}`;
+    await expect(anlegen({ name: "Lang", art: "beleg", source })).rejects.toThrow(/Zeitlimit/);
   }, 60_000);
 
   it("fragt bei Paketen erst nach und speichert nichts ohne Freigabe", async () => {
@@ -370,8 +372,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await sql.begin(async (t) => {
       await t`select 1 from letterhead_profiles where is_default for update`;
       loeschen = layouts.deleteLayout(actor, id);
-      while ((await t`select 1 from pg_stat_activity where wait_event_type = 'Lock' and pid <> pg_backend_pid()`).length === 0)
-        await new Promise((r) => setTimeout(r, 20));
+      const wartet = () => t`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), 10_000);
       await t`update letterhead_profiles set updated_at = now() where is_default`;
     });
     await loeschen;

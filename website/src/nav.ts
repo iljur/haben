@@ -658,6 +658,7 @@ export const nav: Nav = [
         items: [
           ["lohn", "Lohn und Gehalt"],
           ["lohn-mitarbeiter", "Mitarbeiter anlegen"],
+          ["lohn-dienstwagen", "Dienstwagen"],
           ["lohn-abrechnung", "Monat abrechnen"],
           ["lohn-buchung", "Buchung und Zahlung"],
           ["lohn-steueranmeldung", "Lohnsteuer-Anmeldung"],
@@ -784,6 +785,7 @@ export const nav: Nav = [
           ["api-belege", "Belege"],
           ["api-archiv", "Dokumentenarchive"],
           ["api-bankimporte", "Bankimporte"],
+          ["api-kontoauszuege", "Kontoauszüge"],
         ],
       },
       ["api-uebersicht", "REST-API, Übersicht"],

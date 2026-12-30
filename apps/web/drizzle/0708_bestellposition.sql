@@ -6,7 +6,7 @@ SELECT haben_migration_begin();
 --> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD COLUMN "buyer_order_line" text;
 --> statement-breakpoint
--- Format 15 der Rechnungen liest die neue Spalte, mit denselben Teilen wie Format 14 (0688)
+-- Format 16 der Rechnungen liest die neue Spalte, mit denselben Teilen wie Format 15 (0704)
 DO $$
 DECLARE
   rechnungen jsonb := '{
@@ -18,8 +18,8 @@ DECLARE
     ]
   }';
 BEGIN
-  EXECUTE haben_seal_builder_sql('haben_doc_invoices_15', rechnungen);
-  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_15', haben_seal_paths('invoices', rechnungen));
+  EXECUTE haben_seal_builder_sql('haben_doc_invoices_16', rechnungen);
+  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_16', haben_seal_paths('invoices', rechnungen));
 END;
 $$;
 --> statement-breakpoint

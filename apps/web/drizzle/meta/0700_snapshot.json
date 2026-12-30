@@ -1,5 +1,5 @@
 {
-  "id": "a7f733d4-c233-49f3-a83f-3816592b9dda",
+  "id": "4b9fdd5e-1cd6-4d2d-a8dd-73c92d6daff8",
   "prevId": "39db3912-9458-4877-90ad-49b793b17497",
   "version": "7",
   "dialect": "postgresql",
@@ -15309,6 +15309,61 @@
       },
       "isRLSEnabled": false
     },
+    "public.inbox_dismissals": {
+      "name": "inbox_dismissals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "inbox_message_id": {
+          "name": "inbox_message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "inbox_dismissals_inbox_message_id_inbox_messages_id_fk": {
+          "name": "inbox_dismissals_inbox_message_id_inbox_messages_id_fk",
+          "tableFrom": "inbox_dismissals",
+          "tableTo": "inbox_messages",
+          "columnsFrom": [
+            "inbox_message_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "inbox_dismissals_inbox_message_id_unique": {
+          "name": "inbox_dismissals_inbox_message_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "inbox_message_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.inbox_messages": {
       "name": "inbox_messages",
       "schema": "",
@@ -15609,6 +15664,13 @@
         },
         "last_rejected": {
           "name": "last_rejected",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_without_receipt": {
+          "name": "last_without_receipt",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -16339,12 +16401,6 @@
         "delivery_note_id": {
           "name": "delivery_note_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_order_line": {
-          "name": "buyer_order_line",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

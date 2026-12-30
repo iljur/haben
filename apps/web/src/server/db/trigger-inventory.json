@@ -2304,6 +2304,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.inbox_dismissals",
+      "name": "inbox_dismissals_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER inbox_dismissals_append_only BEFORE DELETE OR UPDATE ON public.inbox_dismissals FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.inbox_dismissals",
+      "name": "inbox_dismissals_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER inbox_dismissals_audit AFTER INSERT ON public.inbox_dismissals FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.inbox_dismissals",
+      "name": "inbox_dismissals_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER inbox_dismissals_no_truncate BEFORE TRUNCATE ON public.inbox_dismissals FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.inbox_messages",
       "name": "inbox_messages_append_only",
       "enabled": "O",
@@ -3400,6 +3421,20 @@
       "name": "mail_settings_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER mail_settings_no_truncate BEFORE TRUNCATE ON public.mail_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.manual_dispatches",
+      "name": "manual_dispatches_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER manual_dispatches_audit AFTER INSERT OR DELETE OR UPDATE ON public.manual_dispatches FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.manual_dispatches",
+      "name": "manual_dispatches_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER manual_dispatches_no_truncate BEFORE TRUNCATE ON public.manual_dispatches FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -5341,8 +5376,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "88a65abbcf919bd15564d69fb6509de5bb51f146aced9da71920fa8dd5a32fc4",
-      "definitionHash": "e8ac5fcdb2e5d2be5c9abce1c87dda804d59299d7fd1ff59147c5db02d014ba3"
+      "sourceHash": "e7885fed7596e7f95eb279862d461c341df6d25bdc06a5cd1690ac789ef70db1",
+      "definitionHash": "519caf9cd42dcd6f7d8673209d7067d3e15f24b781b53d2f03f162cfea64c2a5"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -6062,7 +6097,15 @@
       "language": "sql",
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "definitionHash": "b05c50531453cc4b924d49757655e1feece9db4406e9a3e4ee41eff237b089fd"
+      "definitionHash": "91bda5d6ec11118f79e7c6ffe8ba15a7b0d5d98148264977d33464c0db9cf27c"
+    },
+    {
+      "name": "public.haben_doc_invoices_16(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "f06a6da33bee645a4326e574776c0bb642303e32ffd1627b15bb5488ac96fb8b"
     },
     {
       "name": "public.haben_doc_invoices_2(rid uuid)",

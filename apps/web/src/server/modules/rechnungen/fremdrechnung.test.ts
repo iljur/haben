@@ -6,6 +6,7 @@ import { pdfWithXml } from "../../test-pdf.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
+import { today as heute } from "../../today.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
@@ -544,7 +545,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     const plain = await foreign.foreignInvoiceProposal({ bytes: pdf, filename: "re.pdf", mimeType: "application/pdf" });
     expect(plain).toMatchObject({ from: null, number: "", taxes: [], contactId: null });
     expect(plain.warnings).toHaveLength(1);
-    // Eine reine XML ist kein Original-PDF: abgelehnt, es entsteht keine zweite Rechnung
+    // Dieselbe Rechnung als reine XML: die Nummer ist vergeben, es entsteht keine zweite Rechnung
     await expect(
       foreign.adoptForeignInvoiceFile(
         actor,
@@ -552,7 +553,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         { bytes: new TextEncoder().encode(xml), filename: "re.xml", mimeType: "application/xml" },
         kleinunternehmerStand,
       ),
-    ).rejects.toThrow(/PDF/);
+    ).rejects.toThrow(/gibt es in Haben schon/);
     expect(await sql`select 1 from invoices`).toHaveLength(1);
   }, 30_000);
   it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer (Schrägstrich geht, #3491), Zahlungsziel, Rundung je Satz", async () => {
@@ -598,7 +599,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
 
     // Kleinunternehmer: Umsatzgrenze wie beim Festschreiben
     await sql`update company set kleinunternehmer = true, versteuerung = 'ist' where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     await expect(
       foreign.adoptForeignInvoice(
         actor,
@@ -621,7 +622,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const verkauf = (number: string, assetDisposal: boolean) =>
       input(contactId, {
         number,
@@ -641,7 +642,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const big = input(contactId, {
       number: "K2",
       issueDate: `${year}-01-10`,
@@ -864,8 +865,8 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     const file = { bytes: new TextEncoder().encode(split), filename: "re.xml", mimeType: "application/xml" };
     const proposal = await foreign.foreignInvoiceProposal(file);
     expect(proposal.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1_900 }]);
-    // Die E-Rechnung passt zu den Angaben; abgelehnt wird erst, dass eine reine XML kein Original-PDF ist
-    await expect(foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand)).rejects.toThrow(/PDF/);
+    // Die E-Rechnung passt zu den Angaben; die eigene Rechnung mit dieser Nummer gibt es aber schon
+    await expect(foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
   }, 30_000);
 
   it("schlägt für einen Kleinunternehmer nur die Behandlung nach § 19 vor", async () => {
