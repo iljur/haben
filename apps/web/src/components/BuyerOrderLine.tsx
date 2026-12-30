@@ -17,7 +17,7 @@ export function buyerOrderLineActions(
     {
       key: "bestellposition",
       label: "Bestellposition angeben",
-      hinweis: "Zeile in der Bestellung des Kunden, für die E-Rechnung",
+      hinweis: "Zeile in der Bestellung des Kunden, nur in der E-Rechnung, nicht im PDF",
       onSelect: () => {
         change({ buyerOrderLine: "" });
         // Das Menü gibt den Fokus an ⋯ zurück; das neue Feld steht erst nach dem Zeichnen da
@@ -27,14 +27,15 @@ export function buyerOrderLineActions(
   ];
 }
 
+/** Schmal in einer Zeile mit seinem Namen; dass die Angabe nicht im PDF steht, sagt der Menüpunkt */
 export function BuyerOrderLineField(props: { nummer: string; lineKey: number; value: string; onChange: (value: string) => void }) {
   return (
-    <Field label="Bestellposition" hint="Nur in der E-Rechnung (BT-132), nicht im PDF" style={{ maxWidth: "20em" }}>
+    <Field label="Bestellposition (BT-132)" className="line-bestellposition">
       {(control) => (
         <input
           {...control}
           data-order-line-key={props.lineKey}
-          aria-label={`Bestellposition zu Position ${props.nummer} (optional)`}
+          aria-label={`Bestellposition (BT-132) zu Position ${props.nummer} (optional)`}
           value={props.value}
           maxLength={REFERENZ_MAX}
           autoComplete="off"

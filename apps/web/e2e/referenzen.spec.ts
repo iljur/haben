@@ -33,7 +33,7 @@ async function archivieren(page: Page) {
 const arten = (bereich: Locator) => bereich.getByLabel(/^Art der Referenz in Zeile \d$/);
 // Genau dieser Name: Die offene Liste heißt „… (optional) Einträge“
 const kennung = (bereich: Locator) => bereich.getByLabel("Was die Nummer bezeichnet (optional)", { exact: true });
-const bestellposition = (page: Page) => page.getByLabel("Bestellposition zu Position 1 (optional)", { exact: true });
+const bestellposition = (page: Page) => page.getByLabel("Bestellposition (BT-132) zu Position 1 (optional)", { exact: true });
 const hinzufuegen = (bereich: Locator) => bereich.getByRole("button", { name: "Referenz hinzufügen", exact: true });
 
 test("Bestellung und Vertrag stehen am Kontakt und kommen in die neue Rechnung, eine eigene Nummer bleibt", async ({ page }) => {
