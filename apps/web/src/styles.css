@@ -1979,10 +1979,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-pflichtfelder > .field { min-width: 0; }
 .line-pflichtfelder .field-label { overflow-wrap: anywhere; }
 .line-unter-name > .line-add { margin-left: -8px; }
-/* Bestellposition (BT-132, #4440): selten und kurz, deshalb Name und schmales Feld in einer Zeile */
-.line-unter-name > .line-bestellposition { flex-flow: row wrap; align-items: center; gap: 4px 8px; }
+/* Bestellposition (BT-132, #4440): kurze Nummer, deshalb schmal; Abstand zum Namen wie bei den Feldern der Position */
+.line-unter-name > .line-bestellposition { gap: 4px; }
 .line-row .line-unter-name > .line-bestellposition > input { width: 9em; }
-.line-unter-name > .line-bestellposition > .field-label { align-self: center; }
 .line-number { align-self: center; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */
 .line-row.line-group-head { display: flex; align-items: center; gap: 8px; }
